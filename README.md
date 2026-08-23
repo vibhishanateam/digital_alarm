@@ -90,7 +90,7 @@ The alarm operation is controlled using a **Finite State Machine (FSM)**.
 The following is the RTL schematic generated using **Xilinx Vivado**.
 
 <p align="center">
-  <img src="images/alarm schematic.png" alt="RTL Schematic" width="100%">
+  <img src="alarm schematic.png" alt="RTL Schematic" width="100%">
 </p>
 
 ---
