@@ -111,7 +111,7 @@ The Vivado simulation verifies the operation of:
 - `buzzer`
 
 <p align="center">
-  <img src="images/simulation of alarm.png" alt="Vivado Simulation Waveform" width="100%">
+  <img src="simulation of alarm.png" alt="Vivado Simulation Waveform" width="100%">
 </p>
 
 ---
