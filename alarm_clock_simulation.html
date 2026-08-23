@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Digital Alarm Clock — Verilog Simulation</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bezel:#141414;
+    --bezel-hi:#232323;
+    --lcd:#cfd6ca;
+    --lcd-shadow:#9aa294;
+    --digit:#1b1e18;
+    --digit-dim:#a9b0a2;
+    --amber:#ff5b3d;
+    --page-text:#8a8a8a;
+    --panel:#101010;
+    --panel-line:#262626;
+    --accent:#4dd6b8;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; height:100%;
+    background:#000;
+    font-family:'Share Tech Mono', monospace;
+    color:var(--page-text);
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+  }
+  .stage{
+    display:flex; flex-direction:column; align-items:center; gap:18px;
+    width:100%; max-width:520px;
+  }
+  .eyebrow{
+    letter-spacing:.35em; text-transform:uppercase; font-size:11px;
+    color:#555; text-align:center;
+  }
+
+  /* ===== SPEED CONTROL — kept outside the main frame ===== */
+  .speed-bar{
+    display:flex; align-items:center; gap:10px;
+    background:var(--panel); border:1px solid var(--panel-line);
+    border-radius:999px; padding:8px 16px;
+  }
+  .speed-bar label{font-size:11px; letter-spacing:.15em; color:#666; text-transform:uppercase;}
+  .speed-bar select{
+    background:#000; color:var(--accent); border:1px solid #333;
+    border-radius:6px; padding:5px 10px; font-family:inherit; font-size:13px;
+  }
+
+  /* ===== SINGLE FRAME: clock + all controls ===== */
+  .frame{
+    background:linear-gradient(180deg,var(--bezel-hi),var(--bezel) 20%);
+    border-radius:26px;
+    padding:26px 26px 22px;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.05);
+    width:100%;
+  }
+  .clock-body{
+    background:#0d0d0d;
+    border-radius:16px;
+    padding:18px 20px;
+    box-shadow:inset 0 0 0 1px #2a2a2a;
+  }
+  .lcd{
+    background:linear-gradient(160deg,var(--lcd),var(--lcd-shadow));
+    border-radius:8px;
+    padding:16px 18px 14px;
+    box-shadow:inset 0 2px 10px rgba(0,0,0,.35);
+    position:relative;
+    overflow:hidden;
+  }
+  .lcd::after{
+    content:"";
+    position:absolute; inset:0;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.03) 0px, rgba(0,0,0,.03) 1px, transparent 1px, transparent 3px);
+    pointer-events:none;
+  }
+  .lcd-top{
+    display:flex; justify-content:space-between; align-items:flex-start;
+    font-family:'Share Tech Mono', monospace;
+    color:var(--digit); font-size:12px; font-weight:700; letter-spacing:.05em;
+  }
+  .lcd-top .icon-box{ display:flex; gap:8px; align-items:center; font-size:15px; opacity:.35; }
+  .lcd-top .icon-box .bell.armed{ opacity:.75; }
+  .lcd-top .icon-box .bell.ring{ opacity:1; animation:blink .5s infinite; }
+  .lcd-top .icon-box .zz{ opacity:0; }
+  .lcd-top .icon-box .zz.on{ opacity:.8; }
+  .lcd-top .alarm-box{text-align:right;}
+  .lcd-top .alarm-label{font-size:9px; letter-spacing:.2em; opacity:.6;}
+  .lcd-top .alarm-time{font-size:14px;}
+
+  .digits{
+    font-family:'Orbitron', monospace;
+    font-weight:900;
+    font-size:64px;
+    line-height:1;
+    color:var(--digit);
+    text-align:center;
+    letter-spacing:2px;
+    margin:6px 0 4px;
+    user-select:none;
+  }
+  .digits .colon{opacity:.85;}
+  .digits .sec{font-size:30px; vertical-align:8px; opacity:.85;}
+
+  .lcd-bottom{
+    display:flex; justify-content:center; align-items:center;
+    font-size:10px; font-weight:700; color:var(--digit); letter-spacing:.35em;
+    opacity:.45; text-transform:uppercase;
+  }
+  @keyframes blink{ 50%{opacity:.15;} }
+
+  /* ===== control panel (inside the same frame) ===== */
+  .panel{
+    margin-top:18px;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+  }
+  .group{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:12px;
+    padding:12px 14px;
+  }
+  .group h4{
+    margin:0 0 8px; font-size:10px; letter-spacing:.18em; text-transform:uppercase;
+    color:#666; font-weight:400;
+  }
+  .row{ display:flex; align-items:center; gap:8px; }
+  .row + .row{ margin-top:8px; }
+  input[type=number]{
+    width:56px; background:#000; color:#e7e7e7; border:1px solid #333;
+    border-radius:6px; padding:6px 4px; text-align:center;
+    font-family:'Share Tech Mono', monospace; font-size:14px;
+  }
+  input[type=number]:disabled{ opacity:.35; }
+  input[type=number]::-webkit-inner-spin-button{ opacity:.6; }
+  .colon-sep{ color:#555; }
+  #alarmList{ flex-wrap:wrap; gap:6px; }
+  .chip{
+    display:flex; align-items:center; gap:6px;
+    background:#000; border:1px solid #333; border-radius:999px;
+    padding:4px 6px 4px 10px; font-size:12px; color:#cfd6ca;
+  }
+  .chip.ringing{ border-color:var(--amber); color:var(--amber); }
+  .chip button{
+    width:auto; padding:2px 7px; font-size:10px; border-radius:999px;
+    background:#1a1a1a; color:#888; border:1px solid #333;
+  }
+
+  button{
+    font-family:'Share Tech Mono', monospace;
+    letter-spacing:.08em;
+    border-radius:8px;
+    padding:8px 12px;
+    border:1px solid #333;
+    background:#181818;
+    color:#ddd;
+    cursor:pointer;
+    font-size:12px;
+    transition:transform .05s ease, background .15s ease, border-color .15s ease;
+    width:100%;
+  }
+  button:hover:not(:disabled){ background:#232323; border-color:#444; }
+  button:active:not(:disabled){ transform:scale(.97); }
+  button:disabled{ opacity:.3; cursor:not-allowed; }
+
+  .btn-set{ color:#8fd6ff; border-color:#25455a; }
+  .btn-set.locked{ color:#4dd6b8; border-color:#204d43; }
+  .btn-stop{ color:#ff8b7a; border-color:#5a2520; }
+  .btn-snooze{ color:#e8d27a; border-color:#5a4d20; }
+  .btn-reset{ grid-column:1 / -1; color:#bbb; border-color:#3a3a3a; }
+
+  .full{ grid-column:1 / -1; }
+
+  .credit{ font-size:10px; color:#3a3a3a; text-align:center; letter-spacing:.08em; }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="eyebrow">alarm_modified.v — realtime simulation</div>
+
+  <!-- SPEED CONTROL: intentionally outside the single frame -->
+  <div class="speed-bar">
+    <label for="speed">Clock speed</label>
+    <select id="speed">
+      <option value="1000">1× (real time)</option>
+      <option value="200">5×</option>
+      <option value="50" selected>20×</option>
+      <option value="17">60× (1 sim-min ≈ 1s)</option>
+      <option value="4">250×</option>
+    </select>
+  </div>
+
+  <div class="frame">
+    <div class="clock-body">
+      <div class="lcd">
+        <div class="lcd-top">
+          <div class="icon-box">
+            <span class="bell" id="iconBell">🔔</span>
+            <span class="zz" id="iconZz">z Z</span>
+          </div>
+          <div class="alarm-box">
+            <div class="alarm-label">ALARM</div>
+            <div class="alarm-time" id="alarmDisp">0 SET</div>
+          </div>
+        </div>
+
+        <div class="digits">
+          <span id="dHH">00</span><span class="colon">:</span><span id="dMM">00</span><span class="colon">:</span><span class="sec" id="dSS">00</span>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="group full">
+        <h4>Add Alarm (up to 3)</h4>
+        <div class="row">
+          <input type="number" id="alarmHrIn" min="0" max="23" value="7">
+          <span class="colon-sep">:</span>
+          <input type="number" id="alarmMinIn" min="0" max="59" value="30">
+          <button class="btn-set" id="btnAddAlarm" style="width:auto; flex:1;">+ Add Alarm</button>
+        </div>
+        <div class="row" id="alarmList"></div>
+      </div>
+
+      <div class="group full">
+        <h4>Snooze duration (editable anytime)</h4>
+        <div class="row">
+          <input type="number" id="snoozeMinIn" min="1" max="30" value="1">
+          <span style="font-size:11px;">minute(s) added on snooze</span>
+        </div>
+      </div>
+
+      <div class="group">
+        <h4>When ringing</h4>
+        <div class="row">
+          <button class="btn-stop" id="btnStop" disabled>⏹ Stop</button>
+        </div>
+        <div class="row">
+          <button class="btn-snooze" id="btnSnooze" disabled>💤 Snooze</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h4>System</h4>
+        <div class="row">
+          <button class="btn-reset" id="btnReset">⟲ RST</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="credit">idle → alarm_state → snooze_state (mirrors the FSM in alarm_modified.v)</div>
+</div>
+
+<script>
+(function(){
+  // ---------- state (mirrors the Verilog design, extended to a small alarm list) ----------
+  const IDLE=0, ALARM=1, SNOOZE=2;
+  const MAX_ALARMS=3;
+  let hours=0, mins=0, secs=0;
+  let alarms=[];            // {id, hr, min}
+  let ringingId=null;       // which alarm (or 'snooze') is currently firing
+  let snoozeHr=0, snoozeMin=0;
+  let state=IDLE;
+  let tickHandle=null;
+  let nextId=1;
+
+  // ---------- DOM ----------
+  const dHH=document.getElementById('dHH'), dMM=document.getElementById('dMM'), dSS=document.getElementById('dSS');
+  const alarmDisp=document.getElementById('alarmDisp');
+  const iconBell=document.getElementById('iconBell');
+  const iconZz=document.getElementById('iconZz');
+  const alarmHrIn=document.getElementById('alarmHrIn');
+  const alarmMinIn=document.getElementById('alarmMinIn');
+  const snoozeMinIn=document.getElementById('snoozeMinIn');
+  const btnAddAlarm=document.getElementById('btnAddAlarm');
+  const alarmListEl=document.getElementById('alarmList');
+  const btnStop=document.getElementById('btnStop');
+  const btnSnooze=document.getElementById('btnSnooze');
+  const btnReset=document.getElementById('btnReset');
+  const speedSel=document.getElementById('speed');
+
+  const pad=n=>String(n).padStart(2,'0');
+
+  function renderAlarmList(){
+    alarmListEl.innerHTML='';
+    alarms.forEach(a=>{
+      const chip=document.createElement('span');
+      chip.className='chip'+(ringingId===a.id?' ringing':'');
+      chip.innerHTML=`${pad(a.hr)}:${pad(a.min)}`;
+      const rm=document.createElement('button');
+      rm.textContent='✕';
+      rm.addEventListener('click', ()=>{
+        alarms=alarms.filter(x=>x.id!==a.id);
+        if(ringingId===a.id){ state=IDLE; ringingId=null; buzzOff(); }
+        btnAddAlarm.disabled = alarms.length>=MAX_ALARMS;
+        renderAlarmList();
+        render();
+      });
+      chip.appendChild(rm);
+      alarmListEl.appendChild(chip);
+    });
+    btnAddAlarm.disabled = alarms.length>=MAX_ALARMS;
+  }
+
+  function render(){
+    dHH.textContent=pad(hours);
+    dMM.textContent=pad(mins);
+    dSS.textContent=pad(secs);
+
+    if(state===SNOOZE){
+      alarmDisp.parentElement.querySelector('.alarm-label').textContent='SNOOZE TILL';
+      alarmDisp.textContent = `${pad(snoozeHr)}:${pad(snoozeMin)}`;
+    } else {
+      alarmDisp.parentElement.querySelector('.alarm-label').textContent='ALARM';
+      alarmDisp.textContent = `${alarms.length} SET`;
+    }
+
+    iconBell.classList.remove('armed','ring');
+    if(state===ALARM) iconBell.classList.add('ring');
+    else if(alarms.length>0) iconBell.classList.add('armed');
+
+    iconZz.classList.toggle('on', state===SNOOZE);
+
+    btnStop.disabled = state!==ALARM;
+    btnSnooze.disabled = state!==ALARM;
+  }
+
+  // ---------- buzzer sound (Web Audio) — fixed so Stop/Snooze fully silences it ----------
+  let actx=null, buzzTimer=null, currentOsc=null, buzzToggle=false;
+  function ensureAudio(){ if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); }
+  function stopCurrentTone(){
+    if(currentOsc){ try{currentOsc.stop();}catch(e){} currentOsc=null; }
+  }
+  function buzzOn(){
+    ensureAudio();
+    if(buzzTimer) return;
+    buzzToggle=false;
+    buzzTimer=setInterval(()=>{
+      buzzToggle=!buzzToggle;
+      stopCurrentTone();
+      if(buzzToggle){
+        const osc=actx.createOscillator();
+        const gain=actx.createGain();
+        osc.type='square';
+        osc.frequency.value=1000;
+        gain.gain.value=0.05;
+        osc.connect(gain).connect(actx.destination);
+        osc.start();
+        currentOsc=osc;
+      }
+    },260);
+  }
+  function buzzOff(){
+    if(buzzTimer){ clearInterval(buzzTimer); buzzTimer=null; }
+    stopCurrentTone();
+  }
+
+  // ---------- FSM tick (mirrors alarm_modified always blocks) ----------
+  function tick(){
+    secs++;
+    if(secs>=60){ secs=0; mins++; if(mins>=60){ mins=0; hours++; if(hours>=24) hours=0; } }
+
+    if(state===IDLE){
+      const hit=alarms.find(a=>a.hr===hours && a.min===mins && secs===0);
+      if(hit){ state=ALARM; ringingId=hit.id; buzzOn(); renderAlarmList(); }
+    } else if(state===SNOOZE){
+      if(hours===snoozeHr && mins===snoozeMin && secs===0){
+        state=ALARM; buzzOn();
+      }
+    }
+    render();
+  }
+
+  function startTicking(){
+    if(tickHandle) clearInterval(tickHandle);
+    tickHandle=setInterval(tick, parseInt(speedSel.value,10));
+  }
+  speedSel.addEventListener('change', startTicking);
+
+  // ---------- controls ----------
+  btnAddAlarm.addEventListener('click', ()=>{
+    if(alarms.length>=MAX_ALARMS) return;
+    const hr=Math.min(23, Math.max(0, parseInt(alarmHrIn.value||0,10)));
+    const min=Math.min(59, Math.max(0, parseInt(alarmMinIn.value||0,10)));
+    alarms.push({id:nextId++, hr, min});
+    renderAlarmList();
+    render();
+  });
+
+  btnStop.addEventListener('click', ()=>{
+    if(state!==ALARM) return;
+    state=IDLE;
+    ringingId=null;
+    buzzOff();
+    renderAlarmList();
+    render();
+  });
+
+  btnSnooze.addEventListener('click', ()=>{
+    if(state!==ALARM) return;
+    const add=Math.min(30, Math.max(1, parseInt(snoozeMinIn.value||1,10)));
+    let m=mins+add, h=hours;
+    if(m>=60){ m-=60; h+=1; }
+    if(h>=24) h-=24;
+    snoozeHr=h; snoozeMin=m;
+    state=SNOOZE;
+    ringingId=null;
+    buzzOff();
+    renderAlarmList();
+    render();
+  });
+
+  btnReset.addEventListener('click', ()=>{
+    hours=0; mins=0; secs=0;
+    state=IDLE;
+    ringingId=null;
+    buzzOff();
+    render();
+    startTicking();
+  });
+
+  renderAlarmList();
+  render();
+  startTicking();
+})();
+</script>
+</body>
+</html>
