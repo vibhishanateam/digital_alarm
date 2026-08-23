@@ -129,29 +129,6 @@ The Vivado simulation verifies the operation of:
 
 ---
 
-## 📁 Repository Structure
-
-```text
-Verilog-Alarm-Clock/
-│
-├── README.md
-│
-├── rtl/
-│   ├── alarm_clock.v
-│   ├── alarm_controller.v
-│   ├── debounce.v
-│   └── buzzer.v
-│
-├── testbench/
-│   └── alarm_clock_tb.v
-│
-└── images/
-    ├── rtl_schematic.png
-    └── simulation_waveform.png
-```
-
----
-
 ## 🚀 Future Scope
 
 - FPGA hardware implementation
