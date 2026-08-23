@@ -90,7 +90,7 @@ The alarm operation is controlled using a **Finite State Machine (FSM)**.
 The following is the RTL schematic generated using **Xilinx Vivado**.
 
 <p align="center">
-  <img src="images/rtl_schematic.png" alt="RTL Schematic" width="100%">
+  <img src="images/alarm_schematic.png" alt="RTL Schematic" width="100%">
 </p>
 
 ---
@@ -111,7 +111,7 @@ The Vivado simulation verifies the operation of:
 - `buzzer`
 
 <p align="center">
-  <img src="images/simulation_waveform.png" alt="Vivado Simulation Waveform" width="100%">
+  <img src="images/simulation of alarm.png" alt="Vivado Simulation Waveform" width="100%">
 </p>
 
 ---
